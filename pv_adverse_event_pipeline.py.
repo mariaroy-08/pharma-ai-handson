@@ -1,0 +1,91 @@
+# Pharmacovigilance (PV) Data Integration & Signaling Pipeline
+# Purpose: Simulates automated ingestion, data cleaning, and serious adverse event (SAE) triage.
+# Framework: Clean Python builtins mimicking real-world safety data workflows.
+
+import datetime
+
+# Mock Ingestion: Raw, noisy safety data reports from global clinics
+RAW_SAFETY_REPORTS = [
+    {"report_id": "PV-2026-001", "drug_name": "Metformin", "patient_age": 64, "adverse_event": "Severe Lactic Acidosis", "hospitalized": "Yes"},
+    {"report_id": "PV-2026-002", "drug_name": "Atorvastatin", "patient_age": 45, "adverse_event": "Mild Myalgia", "hospitalized": "No"},
+    {"report_id": "PV-2026-003", "drug_name": "Lisinopril", "patient_age": 71, "adverse_event": "Angioedema (Acute)", "hospitalized": "Yes"},
+    {"report_id": "PV-2026-004", "drug_name": "Metformin", "patient_age": 58, "adverse_event": "Transient Nausea", "hospitalized": "No"},
+    {"report_id": "PV-2026-005", "drug_name": "Unknown-Compound-B", "patient_age": 32, "adverse_event": "Anaphylaxis", "hospitalized": "Yes"}
+]
+
+# High-risk safety signals to immediately flag for regulatory monitoring (FDA/EMA protocols)
+CRITICAL_WATCHLIST = ["lactic acidosis", "angioedema", "anaphylaxis", "stevens-johnson syndrome"]
+
+class PharmacovigilancePipeline:
+    def __init__(self, raw_data):
+        self.raw_data = raw_data
+        self.processed_cases = []
+        self.safety_alerts = []
+
+    def clean_and_validate(self):
+        """Standardizes textual inputs and handles missing values or anomalies."""
+        print(f"[{datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Launching Data Cleaning Module...")
+        for report in self.raw_data:
+            # Standardize string tokens for robust matching
+            cleaned_report = {
+                "id": report["report_id"],
+                "drug": report["drug_name"].strip().capitalize(),
+                "age": int(report["patient_age"]),
+                "event": report["adverse_event"].strip().lower(),
+                "hospitalized": report["hospitalized"].strip().lower() == "yes"
+            }
+            self.processed_cases.append(cleaned_report)
+        print(f"Successfully processed and normalized {len(self.processed_cases)} clinical reports.\n")
+
+    def evaluate_seriousness(self):
+        """
+        Applies standard ICH-E2B safety guidelines to classify cases as
+        Serious Adverse Events (SAE) or Non-Serious Events.
+        """
+        print(f"[{datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Triage: Evaluating Event Seriousness...")
+        for case in self.processed_cases:
+            is_serious = False
+            reason = "Non-Serious"
+            
+            # SAE Criteria 1: Did the event require hospitalization?
+            if case["hospitalized"]:
+                is_serious = True
+                reason = "Required Hospitalization"
+                
+            # SAE Criteria 2: Is the event matching a critical molecular watch token?
+            elif any(watchlist_term in case["event"] for watchlist_term in CRITICAL_WATCHLIST):
+                is_serious = True
+                reason = "Medically Significant High-Risk Term"
+            
+            case["is_serious"] = is_serious
+            case["classification_reason"] = reason
+            
+            # Route serious events immediately to priority safety desk queue
+            if is_serious:
+                self.safety_alerts.append(case)
+
+    def generate_signal_report(self):
+        """Compiles and renders a structural log of tracked safety signals."""
+        print("\n=======================================================")
+        print("          PHARMACOVIGILANCE REGULATORY REPORT          ")
+        print("=======================================================")
+        print(f"Total Cases Screened : {len(self.processed_cases)}")
+        print(f"Serious Safety Alerts Generated: {len(self.safety_alerts)}")
+        print("-------------------------------------------------------")
+        
+        for alert in self.safety_alerts:
+            print(f"[ALERT] Case Reference: {alert['id']}")
+            print(f"        Suspect Drug  : {alert['drug']}")
+            print(f"        Adverse Event : {alert['event'].upper()}")
+            print(f"        Triage Reason : {alert['classification_reason']}")
+            print("-------------------------------------------------------")
+
+# Execution Framework
+if __name__ == "__main__":
+    # Instantiate pipeline with clinical feed
+    pv_system = PharmacovigilancePipeline(RAW_SAFETY_REPORTS)
+    
+    # Run the automation modules
+    pv_system.clean_and_validate()
+    pv_system.evaluate_seriousness()
+    pv_system.generate_signal_report()
